@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Periscope: Interactive Demo</title>
+<style>
+:root{--bg:#f4f1e8;--panel:#fffdf7;--ink:#14213d;--muted:#55607a;--brass:#9a6b12;--line:#d8d2bf;--accent:#14213d;--onaccent:#fffdf7}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1426;--panel:#121f38;--ink:#efe9d8;--muted:#9fb0cc;--brass:#d6a948;--line:#243556;--accent:#d6a948;--onaccent:#0b1426}}
+:root[data-theme="dark"]{--bg:#0b1426;--panel:#121f38;--ink:#efe9d8;--muted:#9fb0cc;--brass:#d6a948;--line:#243556;--accent:#d6a948;--onaccent:#0b1426}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,Segoe UI,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}
+h1{font-size:2rem;letter-spacing:.32em;color:var(--brass);margin:.2em 0}
+h2{font-size:1.05rem;color:var(--brass);text-transform:uppercase;letter-spacing:.08em;margin:2rem 0 .6rem}
+.sub{color:var(--muted);margin:0 0 1rem}
+#stage{background:#000;border-radius:10px;overflow:hidden;position:relative;aspect-ratio:16/9}
+#stage video{width:100%;height:100%;display:block;background:#000}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+button{font:inherit;cursor:pointer;border:1px solid var(--accent);background:var(--accent);color:var(--onaccent);padding:.5rem .9rem;border-radius:8px}
+button.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+button:focus-visible,a:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.card h3{margin:0;font-size:1.1rem}
+.card p{margin:0;color:var(--muted);font-size:.92rem;flex:1}
+.badges{display:flex;gap:6px;flex-wrap:wrap}
+.badge{font-size:.72rem;border:1px solid var(--line);border-radius:99px;padding:1px 8px;color:var(--muted)}
+.tag{font-weight:600;color:var(--ink);margin:-4px 0 0;font-size:.95rem}
+.card.hot{outline:3px solid var(--brass);box-shadow:0 0 0 6px rgba(154,107,18,.18)}
+#cap{position:fixed;left:0;right:0;bottom:0;background:rgba(11,20,38,.92);color:#efe9d8;padding:14px 18px;font-size:1.15rem;text-align:center;z-index:5}
+.status{font-size:.75rem;color:var(--brass)}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);padding:0;width:min(960px,96vw)}
+dialog::backdrop{background:rgba(0,0,0,.7)}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+.dh h3{margin:0}
+.dv{padding:12px 14px 16px}
+.dv video{width:100%;background:#000;border-radius:8px}
+.msg{padding:2rem 1rem;text-align:center;color:var(--muted)}
+.hide{display:none}
+footer{margin:2rem 0 1rem;color:var(--muted);font-size:.85rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1 id="brand"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true" style="vertical-align:-6px;margin-right:12px"><circle cx="17" cy="17" r="14" fill="none" stroke="currentColor" stroke-width="2"/><path d="M17 1v8M17 25v8M1 17h8M25 17h8" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="17" r="2" fill="currentColor"/></svg>PERISCOPE</h1>
+<p class="sub"><b style="color:#d6a948">SCOPE</b> &middot; <b style="color:#d6a948">S</b>hip <b style="color:#d6a948">C</b>ontinuity <b style="color:#d6a948">O</b>f o<b style="color:#d6a948">P</b>erations <b style="color:#d6a948">E</b>nvironment<br>Launch, deliver and run tools on the endpoint you already have. Pick a tool to watch its demo.</p>
+
+<section id="intro" aria-label="Opening scene">
+  <div id="stage"><video id="openVid" preload="metadata" playsinline controls poster="opening-poster.jpg"><source src="opening.mp4" type="video/mp4"></video></div>
+  <div class="bar"><button id="skip" class="ghost" type="button">Skip to the tools</button><button id="replay" class="ghost" type="button">Replay the tour</button></div>
+</section>
+
+<main id="tools"></main>
+<audio id="vo" src="intro-vo.mp3" preload="auto"></audio>
+<div id="cap" class="hide" role="status" aria-live="polite"></div>
+<footer>Demos use synthetic data only. Prototypes: not an accredited system. Tools run locally; nothing here is sent anywhere.</footer>
+</div>
+
+<dialog id="dlg" aria-labelledby="dtitle">
+  <div class="dh"><h3 id="dtitle"></h3><button class="ghost" id="close" type="button">Close</button></div>
+  <div class="dv"><video id="demoVid" controls playsinline preload="none"><track id="trk" kind="captions" srclang="en" label="English" default></video><div id="nomsg" class="msg hide">This demo has not been rendered yet.</div><p id="dsum" class="sub"></p></div>
+</dialog>
+
+<script>
+var CATALOG=[{"id": "halyard", "name": "Halyard", "summary": "A product owner's assistant that works a backlog upward to leadership and downward to stories and tasks. It runs locally: a PowerShell launcher, one .NET library, and a browser UI on 127.0.0.1.", "group": "work-collaboration", "status": "unreleased", "port": 8773, "tagline": "A backlog that tidies itself, with your approval"}, {"id": "lazarette", "name": "Lazarette", "summary": "Your credentials, stowed and locked aboard your own workstation. A Windows PowerShell 5.1 engine serves a local browser app on 127.0.0.1; the browser is the product.", "group": "secrets-security", "status": "unreleased", "port": 8765, "tagline": "A credential vault on your workstation"}, {"id": "gangplank", "name": "Gangplank", "summary": "A browser-first workspace that gets people without Git training safely onto GitHub and GitLab projects, from Windows PowerShell 5.1 and a browser; no git.exe, Node or Python on the workstation.", "group": "work-collaboration", "status": "preview", "port": 8769, "tagline": "Git for people who never learned Git"}, {"id": "packetrat", "name": "PacketRat", "summary": "Outlook triage into a human-reviewed action queue, run from a local Windows PowerShell 5.1 service with a browser UI.", "group": "work-collaboration", "status": "prototype", "port": 8766, "tagline": "Inbox triage into an action queue"}, {"id": "shellback", "name": "Shellback", "summary": "Workforce capability intelligence: employee-attested skills, kept separate from claims, in a local-first browser app.", "group": "work-collaboration", "status": "prototype", "port": 8765, "tagline": "Skills your people attest to themselves"}, {"id": "snapshackle", "name": "SnapShackle", "summary": "A local-first Windows screenshot and annotation studio using native Windows capture, a built-in PowerShell HTTP host, and an offline browser UI.", "group": "capture-media-files", "status": "prototype", "port": 8765, "tagline": "Screenshots and annotation"}, {"id": "bowerbird", "name": "Bowerbird", "summary": "Local-first file intelligence and screenshot renaming for Windows PowerShell 5.1 and your existing web browser.", "group": "capture-media-files", "status": "unreleased", "port": 8767, "tagline": "Smart file and screenshot renaming"}, {"id": "eight-bells", "name": "Eight Bells", "summary": "Local-first watchstanding log intelligence: quality review, evidence-linked turnover and lessons learned (v2).", "group": "work-collaboration", "status": "prototype", "port": null, "tagline": "Watch logs into turnovers, with evidence"}, {"id": "capstan", "name": "Capstan", "summary": "An open-source, local-first screen recorder and video editor for Windows.", "group": "capture-media-files", "status": "v0.1", "port": 8790, "tagline": "Screen recorder and video editor"}, {"id": "scrimshaw", "name": "Scrimshaw", "summary": "An open-source e-learning authoring tool.", "group": "voice-learning", "status": "unreleased", "port": null, "tagline": "Build e-learning courses"}, {"id": "semaphore", "name": "Semaphore", "summary": "Semaphore is an analyst workbench for building dashboards from plain-English briefs, CSV files and configured database sources, meant to replace Qlik on thin clients. It runs locally: a PowerShell launcher and a browser UI on 127.0.0.1. Engineering preview.", "group": "data-analytics", "status": "v0.3", "port": 8800, "tagline": "Dashboards from plain English"}, {"id": "fairlead", "name": "Fairlead", "summary": "One local address for every model. Fairlead is the model router behind the Fleet tools: it speaks the OpenAI and Anthropic APIs on http://127.0.0.1:8776, sends each request to the right cloud or local model, and keeps answering from local models when the internet or a provider goes down.", "group": "local-ai", "status": "unreleased", "port": 8776, "tagline": "One address for every AI model"}, {"id": "windlass", "name": "Windlass", "summary": "Run very large local GGUF models (70B and up) on an ordinary PC by streaming them one layer at a time, behind an OpenAI-compatible API.", "group": "local-ai", "status": "v0.2", "port": 8777, "tagline": "Giant AI models on an ordinary PC"}, {"id": "talkforge", "name": "TalkForge", "summary": "Client-side neural text-to-speech (Piper, ONNX Runtime Web/WASM) with offline local assets.", "group": "voice-learning", "status": "beta", "port": 25000, "tagline": "Offline text to speech"}, {"id": "data-noodler", "name": "Data Noodler", "summary": "Self-contained flat-file analytics (CSV/Parquet/Arrow/SQLite) with dashboards.", "group": "data-analytics", "status": "beta", "port": 8079, "tagline": "Analyze CSV and Parquet files, no database"}, {"id": "phoenix-lai", "name": "Phoenix LAI", "summary": "Local Gemma models on your GPU behind an OpenAI-compatible API, plus a Chrome app-window client.", "group": "local-ai", "status": "beta", "port": 1234, "tagline": "A local AI model on your own GPU"}];
+var GROUPS=[{"id": "capture-media-files", "name": "Capture, media and files"}, {"id": "work-collaboration", "name": "Work tracking and collaboration"}, {"id": "data-analytics", "name": "Data, dashboards and analytics"}, {"id": "local-ai", "name": "Local AI platform"}, {"id": "voice-learning", "name": "Voice and learning"}, {"id": "secrets-security", "name": "Secrets and security"}];
+(function(){
+  var main=document.getElementById('tools'),dlg=document.getElementById('dlg'),
+      dv=document.getElementById('demoVid'),trk=document.getElementById('trk'),
+      nomsg=document.getElementById('nomsg');
+  function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+  GROUPS.forEach(function(g){
+    var items=CATALOG.filter(function(t){return t.group===g.id});
+    if(!items.length)return;
+    main.appendChild(el('h2',null,g.name));
+    var grid=el('div','grid');
+    items.forEach(function(t){
+      var c=el('div','card');
+      c.appendChild(el('h3',null,t.name));
+      c.appendChild(el('p','tag',t.tagline));
+      c.setAttribute('data-id',t.id);
+      c.appendChild(el('p',null,t.summary));
+      var b=el('div','badges');
+      ['No admin','No install','Loopback only'].forEach(function(x){b.appendChild(el('span','badge',x))});
+      c.appendChild(b);
+      c.appendChild(el('div','status','Status: '+t.status));
+      var btn=el('button',null,'Watch demo');btn.type='button';
+      btn.addEventListener('click',function(){open(t)});
+      c.appendChild(btn);grid.appendChild(c);
+    });
+    main.appendChild(grid);
+  });
+  function open(t){
+    document.getElementById('dtitle').textContent=t.name+' demo';
+    document.getElementById('dsum').textContent=t.summary;
+    nomsg.classList.add('hide');dv.classList.remove('hide');
+    dv.onerror=function(){dv.classList.add('hide');nomsg.classList.remove('hide')};
+    trk.src='demos/'+t.id+'.vtt';
+    dv.src='demos/'+t.id+'.mp4';
+    if(typeof dlg.showModal==='function')dlg.showModal();else dlg.setAttribute('open','');
+    var p=dv.play();if(p&&p.catch)p.catch(function(){});
+  }
+  function shut(){dv.pause();dv.removeAttribute('src');dv.load();if(dlg.close)dlg.close();else dlg.removeAttribute('open')}
+  document.getElementById('close').addEventListener('click',shut);
+  dlg.addEventListener('close',function(){dv.pause()});
+
+  /* ---- Guided tour: voiceover + slow scroll ----
+     WHICH TOOLS TO FEATURE is the one line to change at the last minute:
+       FEATURED = ["tool-id", "tool-id", "tool-id"];
+     or open the page with  #tour&feature=id1,id2,id3  to try a set without editing.
+     One pass, top to bottom. A featured tool gets its full spoken line and a ring; every other
+     tool is just named, quickly, while its card scrolls past. Open  #script  to print the exact
+     words to record. With intro-vo.mp3 present the scroll follows the audio clock, so after you
+     record, nudge any cue with TIME_OVERRIDES (seconds, by tool id). Without audio it runs on a timer. */
+  var FEATURED=["halyard","eight-bells","semaphore"];   /* PLACEHOLDER: not decided yet */
+  var SPOKEN={
+    "snapshackle":"SnapShackle captures and annotates your screen.",
+    "bowerbird":"Bowerbird renames files and screenshots by what is in them.",
+    "capstan":"Capstan records your screen and edits the video.",
+    "halyard":"Halyard tidies a backlog, with your approval.",
+    "gangplank":"Gangplank puts people on Git projects without Git training.",
+    "packetrat":"PacketRat turns a noisy inbox into an action queue.",
+    "shellback":"Shellback tracks the skills your people attest to themselves.",
+    "eight-bells":"Eight Bells turns a watch log into a turnover.",
+    "semaphore":"Semaphore builds dashboards from plain English.",
+    "data-noodler":"Data Noodler analyzes CSV and Parquet files with no database.",
+    "fairlead":"Fairlead puts every AI model behind one address.",
+    "windlass":"Windlass runs giant models on an ordinary PC.",
+    "phoenix-lai":"Phoenix runs a local AI model on your own GPU.",
+    "talkforge":"TalkForge turns text into speech, offline.",
+    "scrimshaw":"Scrimshaw builds e-learning courses.",
+    "lazarette":"Lazarette keeps your credentials locked on your own workstation."
+  };
+  var NAMES={},TIME_OVERRIDES={};
+  CATALOG.forEach(function(t){NAMES[t.id]=t.name});
+  var NUM=["zero","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve","thirteen","fourteen","fifteen","sixteen"];
+  var TOUR=[],TOUR_END=38;
+  function buildTour(){
+    var feat=FEATURED.slice();
+    try{var m=/[#&]feature=([^&]*)/.exec(location.hash);if(m)feat=m[1].split(',').filter(Boolean)}catch(e){}
+    var ids=[].map.call(document.querySelectorAll('.card'),function(c){return c.getAttribute('data-id')});
+    var t=0,out=[{t:0,text:"SCOPE is a home for tools. This is Periscope."}];t=3;
+    ids.forEach(function(id){
+      var isF=feat.indexOf(id)>-1,dur=isF?5:0.8;
+      out.push({t:TIME_OVERRIDES[id]!=null?TIME_OVERRIDES[id]:t,id:id,text:isF?SPOKEN[id]:NAMES[id]+".",full:isF});
+      t+=dur;
+    });
+    var n=feat.filter(function(x){return ids.indexOf(x)>-1}).length;
+    out.push({t:t,id:ids[ids.length-1],nohot:true,text:"All of them hosted in SCOPE. "+NUM[n]+" shown, "+NUM[ids.length]+" in all. No admin. No install."});
+    TOUR=out;TOUR_END=t+7;
+  }
+  function scriptText(){
+    buildTour();
+    return TOUR.map(function(c){return '['+c.t.toFixed(1)+'s] '+c.text}).join('\n');
+  }
+  var vo=document.getElementById('vo'),cap=document.getElementById('cap'),
+      raf=0,t0=0,running=false,hasAudio=false;
+  function card(id){return id?document.querySelector('.card[data-id="'+id+'"]'):null}
+  function yFor(i){
+    var c=card(TOUR[i].id),y;
+    if(!c)y=main.getBoundingClientRect().top+window.pageYOffset-20;
+    else y=c.getBoundingClientRect().top+window.pageYOffset-Math.max(60,(window.innerHeight-c.offsetHeight)/2);
+    return i>0?Math.max(y,yFor(i-1)):y;   /* never scroll back up */
+  }
+  function stopTour(){
+    running=false;cancelAnimationFrame(raf);cap.classList.add('hide');
+    var h=document.querySelector('.card.hot');if(h)h.classList.remove('hot');
+    try{vo.pause()}catch(e){}
+  }
+  function now(){return hasAudio&&!vo.paused?vo.currentTime:(performance.now()-t0)/1000}
+  function tick(){
+    if(!running)return;
+    var t=now(),i=0;
+    for(var k=0;k<TOUR.length;k++){if(t>=TOUR[k].t)i=k}
+    var a=TOUR[i],b=TOUR[i+1],ya=yFor(i),
+        yb=b?yFor(i+1):document.documentElement.scrollHeight-window.innerHeight,
+        tb=b?b.t:TOUR_END,f=Math.min(1,Math.max(0,(t-a.t)/Math.max(.1,tb-a.t)));
+    window.scrollTo(0,ya+(yb-ya)*f);
+    cap.textContent=a.text;cap.classList.remove('hide');
+    var hot=card(a.id),cur=document.querySelector('.card.hot');
+    if(cur&&cur!==hot)cur.classList.remove('hot');
+    if(hot&&!a.nohot)hot.classList.add('hot');else if(cur)cur.classList.remove('hot');
+    if(t>=TOUR_END){stopTour();return}
+    raf=requestAnimationFrame(tick);
+  }
+  function startTour(){
+    stopTour();buildTour();running=true;t0=performance.now();
+    hasAudio=false;
+    try{vo.currentTime=0;var p=vo.play();hasAudio=true;if(p&&p.catch)p.catch(function(){hasAudio=false})}catch(e){}
+    vo.onerror=function(){hasAudio=false};
+    window.scrollTo(0,yFor(0));
+    raf=requestAnimationFrame(tick);
+  }
+  ['wheel','touchstart','keydown','mousedown'].forEach(function(ev){
+    window.addEventListener(ev,function(e){if(running&&!(e.target&&e.target.id==='replay'))stopTour()},{passive:true});
+  });
+  document.getElementById('replay').addEventListener('click',function(){startTour()});
+  function toTools(){document.getElementById('openVid').pause();startTour()}
+  document.getElementById('skip').addEventListener('click',function(){document.getElementById('openVid').pause();stopTour();main.scrollIntoView({behavior:'smooth'})});
+  document.getElementById('openVid').addEventListener('ended',toTools);
+  try{if(location.hash==='#tools')main.scrollIntoView();if(/^#tour/.test(location.hash))startTour();if(/^#script/.test(location.hash)){var pre=document.createElement('pre');pre.style.cssText='white-space:pre-wrap;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;margin:12px 0';pre.textContent=scriptText();main.parentNode.insertBefore(pre,main)}}catch(e){}
+})();
+</script>
+</body>
+</html>
